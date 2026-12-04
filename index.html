@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="bn">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>QueueLess BD — Smart OPD Queue & Triage</title>
-<meta name="description" content="QueueLess BD: Bangla triage, live OPD tokens and feature-phone booking for Bangladeshi public hospitals. Round 1 static prototype.">
+<title>QueueLess BD — Smart OPD Queue, Triage & Hospital Journey</title>
+<meta name="description" content="QueueLess BD: Bangla triage, live travel-aware OPD tokens, feature-phone booking and hospital navigation for Bangladeshi public hospitals. Round 1 static prototype by Team Alu_Vorta.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -14,7 +14,7 @@
 
 <div class="proto-banner" role="note">
   <span class="dot"></span>
-  <span data-en="Round 1 static prototype · all data is sample data · no backend or AI yet" data-bn="রাউন্ড ১ স্ট্যাটিক প্রোটোটাইপ · সব তথ্য নমুনা · এখনো কোনো ব্যাকএন্ড বা AI নেই">Round 1 static prototype · all data is sample data · no backend or AI yet</span>
+  <span data-en="Round 1 static prototype · everything runs in your browser on sample data · no backend, AI model or SMS gateway yet" data-bn="রাউন্ড ১ স্ট্যাটিক প্রোটোটাইপ · সবকিছু আপনার ব্রাউজারে নমুনা তথ্যে চলে · এখনো কোনো ব্যাকএন্ড, AI মডেল বা SMS গেটওয়ে নেই">Round 1 static prototype · everything runs in your browser on sample data · no backend, AI model or SMS gateway yet</span>
 </div>
 
 <header class="topbar">
@@ -32,7 +32,10 @@
     <button class="tab" data-view="ussd" role="tab"><span data-en="Feature phone" data-bn="ফিচার ফোন">Feature phone</span></button>
     <button class="tab" data-view="doctor" role="tab"><span data-en="Doctor" data-bn="ডাক্তার">Doctor</span></button>
     <button class="tab" data-view="admin" role="tab"><span data-en="Hospital admin" data-bn="হাসপাতাল প্রশাসন">Hospital admin</span></button>
+    <button class="tab" data-view="map" role="tab"><span data-en="Hospital map" data-bn="মানচিত্র">Hospital map</span></button>
+    <button class="tab" data-view="referral" role="tab"><span data-en="Referral" data-bn="রেফারেল">Referral</span></button>
   </nav>
+  <div class="clock" title="Simulated hospital clock">🕒 <b id="clock">10:30 AM</b></div>
   <button class="lang" id="langBtn" aria-label="Switch language">বাংলা</button>
 </header>
 
@@ -45,7 +48,7 @@
       <div class="phone-notch"></div>
       <div class="phone-screen" id="pScreen">
 
-        <!-- step 1 -->
+        <!-- step 1: booking -->
         <div class="pstep active" data-step="1">
           <div class="app-head">
             <div class="app-title" data-en="Book an OPD serial" data-bn="বহির্বিভাগের সিরিয়াল নিন">Book an OPD serial</div>
@@ -54,8 +57,8 @@
           <label class="field">
             <span data-en="Hospital" data-bn="হাসপাতাল">Hospital</span>
             <select id="hospital">
-              <option>Dhaka Medical College Hospital</option>
               <option>Chittagong Medical College Hospital</option>
+              <option>Dhaka Medical College Hospital</option>
               <option>Cumilla Sadar Hospital</option>
             </select>
           </label>
@@ -64,114 +67,102 @@
             <input type="text" value="01712-XXXXXX" aria-label="Mobile number">
           </label>
           <label class="field">
-            <span data-en="Patient" data-bn="রোগী">Patient</span>
-            <div class="seg" id="whoSeg">
-              <button class="on" data-en="Myself" data-bn="নিজে">Myself</button>
-              <button data-en="Family member" data-bn="পরিবারের সদস্য">Family member</button>
-            </div>
+            <span data-en="Travelling from" data-bn="কোথা থেকে আসছেন">Travelling from</span>
+            <select id="travel">
+              <option value="25">Chattogram city (~25 min)</option>
+              <option value="60">Hathazari / Patiya (~1 hr)</option>
+              <option value="150">Feni (~2.5 hrs)</option>
+              <option value="180" selected>Rangamati (~3 hrs)</option>
+              <option value="240">Cox's Bazar (~4 hrs)</option>
+            </select>
           </label>
-          <label class="field">
-            <span data-en="Visit date" data-bn="তারিখ">Visit date</span>
-            <div class="seg" id="daySeg">
-              <button class="on" data-en="Today" data-bn="আজ">Today</button>
-              <button data-en="Tomorrow" data-bn="আগামীকাল">Tomorrow</button>
-            </div>
-          </label>
+          <div class="field">
+            <span data-en="Who is the patient?" data-bn="রোগী কে?">Who is the patient?</span>
+            <div class="fam" id="famList"></div>
+            <div class="fam-note" id="famNote"></div>
+          </div>
           <button class="btn primary block" data-next="2" data-en="Continue to symptom check" data-bn="উপসর্গ যাচাইয়ে যান">Continue to symptom check</button>
-          <p class="fine" data-en="Same 10-taka government ticket. No extra fee for patients at public hospitals." data-bn="সেই একই ১০ টাকার সরকারি টিকিট। সরকারি হাসপাতালে রোগীর কোনো বাড়তি খরচ নেই।">Same 10-taka government ticket. No extra fee for patients at public hospitals.</p>
+          <p class="fine" data-en="Book before you leave home. Same 10-taka government ticket; no extra fee for patients at public hospitals." data-bn="বাড়ি থেকে বের হওয়ার আগেই বুক করুন। সেই একই ১০ টাকার সরকারি টিকিট; সরকারি হাসপাতালে রোগীর কোনো বাড়তি খরচ নেই।">Book before you leave home. Same 10-taka government ticket; no extra fee for patients at public hospitals.</p>
         </div>
 
-        <!-- step 2 -->
+        <!-- step 2: triage -->
         <div class="pstep" data-step="2">
           <div class="app-head">
             <button class="back" data-next="1" aria-label="Back">‹</button>
             <div class="app-title" data-en="Symptom check" data-bn="উপসর্গ যাচাই">Symptom check</div>
             <div class="stepper"><i class="on"></i><i class="on"></i><i></i><i></i></div>
           </div>
-          <div class="bubble bot" data-en="What is the main problem today?" data-bn="আজ আপনার প্রধান সমস্যা কী?">আজ আপনার প্রধান সমস্যা কী?</div>
-          <div class="chips" id="complaints">
-            <button data-c="chest">বুকে ব্যথা / শ্বাসকষ্ট</button>
-            <button data-c="fever">জ্বর</button>
-            <button data-c="child">শিশুর অসুখ</button>
-            <button data-c="preg">গর্ভকালীন সমস্যা</button>
-            <button data-c="bone">হাড় / জোড়ায় ব্যথা</button>
-            <button data-c="skin">চর্মরোগ</button>
-            <button data-c="follow">নিয়মিত ফলো-আপ</button>
+          <div class="bubble bot" data-en="Tell us the problem in your own words, in Bangla or English." data-bn="নিজের ভাষায় সমস্যাটি লিখুন, বাংলা বা ইংরেজিতে।">Tell us the problem in your own words, in Bangla or English.</div>
+          <textarea id="symText" rows="3" placeholder="যেমন: তিন দিন ধরে জ্বর আর কাশি"></textarea>
+          <div class="examples">
+            <span class="ex-l" data-en="Try:" data-bn="চেষ্টা করুন:">Try:</span>
+            <button class="ex">আমার বুকে ব্যথা হচ্ছে, শ্বাস নিতে কষ্ট হচ্ছে।</button>
+            <button class="ex">তিন দিন ধরে জ্বর আর কাশি</button>
+            <button class="ex">আমার ৪ বছরের বাচ্চার জ্বর আর কানে ব্যথা</button>
+            <button class="ex">হাঁটুতে ব্যথা, হাঁটতে কষ্ট হয়</button>
           </div>
-          <div id="q2" class="hidden">
-            <div class="bubble bot" data-en="Since when?" data-bn="কতদিন ধরে?">কতদিন ধরে?</div>
-            <div class="chips" id="durations">
-              <button>আজ থেকে</button><button>২–৩ দিন</button><button>এক সপ্তাহের বেশি</button>
+          <button class="btn primary block" id="analyse" data-en="Check my symptoms" data-bn="উপসর্গ যাচাই করুন">Check my symptoms</button>
+          <div id="triageOut" class="hidden"></div>
+          <div id="dangerCheck" class="hidden">
+            <div class="bubble bot" data-en="Right now, do you have any of these?" data-bn="এখন কি এর কোনোটি আছে?">Right now, do you have any of these?</div>
+            <div class="checks" id="dangerList">
+              <label><input type="checkbox" value="faint"> <span data-en="Fainting or passing out" data-bn="অজ্ঞান হওয়া">Fainting or passing out</span></label>
+              <label><input type="checkbox" value="bleed"> <span data-en="Heavy bleeding" data-bn="অতিরিক্ত রক্তপাত">Heavy bleeding</span></label>
+              <label><input type="checkbox" value="chestarm"> <span data-en="Chest pain spreading to arm or jaw" data-bn="বুকের ব্যথা হাতে বা চোয়ালে ছড়াচ্ছে">Chest pain spreading to arm or jaw</span></label>
+              <label><input type="checkbox" value="breath"> <span data-en="Can't breathe or speak in full sentences" data-bn="শ্বাস নিতে বা পুরো কথা বলতে পারছেন না">Can't breathe or speak in full sentences</span></label>
+              <label><input type="checkbox" value="seizure"> <span data-en="Seizure / fits" data-bn="খিঁচুনি">Seizure / fits</span></label>
+              <label class="none"><input type="checkbox" value="none" id="noneBox"> <b data-en="None of these" data-bn="এর কোনোটিই নেই">None of these</b></label>
             </div>
+            <button class="btn primary block" id="toResult" disabled data-en="Continue" data-bn="এগিয়ে যান">Continue</button>
           </div>
-          <div id="q3" class="hidden">
-            <div class="bubble bot" data-en="Any of these right now? Fainting, heavy bleeding, chest pain spreading to the arm, can't breathe" data-bn="এখন কি এর কোনোটি আছে? অজ্ঞান হওয়া, অতিরিক্ত রক্তপাত, বুকের ব্যথা হাতে ছড়ানো, শ্বাস নিতে না পারা">এখন কি এর কোনোটি আছে? অজ্ঞান হওয়া, অতিরিক্ত রক্তপাত, বুকের ব্যথা হাতে ছড়ানো, শ্বাস নিতে না পারা</div>
-            <div class="chips" id="danger">
-              <button data-d="yes">হ্যাঁ</button><button data-d="no">না</button>
-            </div>
-          </div>
-          <button class="btn primary block hidden" id="toResult" data-next="3" data-en="See my department" data-bn="আমার বিভাগ দেখুন">See my department</button>
         </div>
 
-        <!-- step 3 -->
+        <!-- step 3: routing -->
         <div class="pstep" data-step="3">
           <div class="app-head">
             <button class="back" data-next="2" aria-label="Back">‹</button>
             <div class="app-title" data-en="Your routing" data-bn="আপনার বিভাগ">Your routing</div>
             <div class="stepper"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
           </div>
-          <div class="result" id="resultCard">
-            <div class="result-level" id="rLevel">ROUTINE</div>
-            <div class="result-dept" id="rDept">Medicine OPD</div>
-            <div class="result-dept-bn" id="rDeptBn">মেডিসিন বহির্বিভাগ</div>
-            <div class="result-room" id="rRoom">Room 104 · Ground floor</div>
-          </div>
-          <div class="why">
-            <div class="why-h" data-en="Why this department" data-bn="কেন এই বিভাগ">Why this department</div>
-            <p id="rWhy">Fever for 2–3 days with no danger signs.</p>
-          </div>
-          <div class="emergency hidden" id="emergencyBox">
-            <b data-en="Go to Emergency now" data-bn="এখনই জরুরি বিভাগে যান">Go to Emergency now</b>
-            <span data-en="Danger sign reported. Don't wait for an OPD serial. Staff at the Emergency gate have been alerted (demo)." data-bn="বিপদ-সংকেত পাওয়া গেছে। বহির্বিভাগের সিরিয়ালের জন্য অপেক্ষা করবেন না। জরুরি বিভাগের গেটে কর্মীদের জানানো হয়েছে (ডেমো)।">Danger sign reported. Don't wait for an OPD serial.</span>
-          </div>
-          <p class="fine" data-en="This is routing help, not a diagnosis. A doctor always makes the medical decision." data-bn="এটি বিভাগ নির্ধারণে সহায়তা, রোগনির্ণয় নয়। চিকিৎসার সিদ্ধান্ত সবসময় ডাক্তার নেন।">This is routing help, not a diagnosis. A doctor always makes the medical decision.</p>
-          <button class="btn primary block" data-next="4" id="getToken" data-en="Get my token" data-bn="টোকেন নিন">Get my token</button>
+          <div id="routeCard"></div>
+          <div id="crowdCard"></div>
+          <p class="fine" data-en="This is routing help, not a diagnosis. Staff at the check-in desk confirm every routing, and a doctor makes every medical decision." data-bn="এটি বিভাগ নির্ধারণে সহায়তা, রোগনির্ণয় নয়। চেক-ইন ডেস্কের কর্মীরা প্রতিটি বিভাগ নিশ্চিত করেন, আর চিকিৎসার সিদ্ধান্ত সবসময় ডাক্তার নেন।">This is routing help, not a diagnosis. Staff at the check-in desk confirm every routing, and a doctor makes every medical decision.</p>
+          <button class="btn primary block" id="getToken" data-en="Get my token" data-bn="টোকেন নিন">Get my token</button>
         </div>
 
-        <!-- step 4 -->
+        <!-- emergency -->
+        <div class="pstep" data-step="E">
+          <div class="emerg-screen">
+            <div class="emerg-icon">!</div>
+            <h3 data-en="Go to Emergency now" data-bn="এখনই জরুরি বিভাগে যান">Go to Emergency now</h3>
+            <p data-en="You reported a warning sign. Do not wait for an OPD serial." data-bn="আপনি একটি বিপদ-সংকেত জানিয়েছেন। বহির্বিভাগের সিরিয়ালের জন্য অপেক্ষা করবেন না।">You reported a warning sign. Do not wait for an OPD serial.</p>
+            <ul class="emerg-list">
+              <li data-en="If you are not at the hospital, call 999 or go to the nearest hospital emergency." data-bn="হাসপাতালে না থাকলে ৯৯৯-এ কল করুন বা নিকটস্থ হাসপাতালের জরুরি বিভাগে যান।">If you are not at the hospital, call 999 or go to the nearest hospital emergency.</li>
+              <li id="emergAlertLine">Triage staff at the Emergency gate were alerted.</li>
+              <li data-en="You have NOT been put in a routine waiting queue." data-bn="আপনাকে সাধারণ অপেক্ষার লাইনে রাখা হয়নি।">You have NOT been put in a routine waiting queue.</li>
+            </ul>
+            <div class="emerg-why" id="emergWhy"></div>
+            <button class="btn block light" id="emergMap" data-en="Show the way to Emergency" data-bn="জরুরি বিভাগের পথ দেখান">Show the way to Emergency</button>
+            <button class="btn link onred" data-next="1" data-en="Start over" data-bn="আবার শুরু করুন">Start over</button>
+          </div>
+        </div>
+
+        <!-- step 4: token -->
         <div class="pstep" data-step="4">
           <div class="app-head">
-            <button class="back" data-next="3" aria-label="Back">‹</button>
             <div class="app-title" data-en="Your live token" data-bn="আপনার লাইভ টোকেন">Your live token</div>
             <div class="stepper"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
           </div>
-          <div class="ticket">
-            <div class="ticket-top">
-              <div>
-                <div class="t-label" data-en="Token" data-bn="টোকেন">Token</div>
-                <div class="t-num" id="tNum">M-047</div>
-              </div>
-              <div class="qr" id="qr" aria-label="QR code (sample)"></div>
-            </div>
-            <div class="t-dept" id="tDept">Medicine OPD · Room 104</div>
-            <div class="t-window">
-              <div class="t-label" data-en="Come between" data-bn="আসবেন এই সময়ের মধ্যে">Come between</div>
-              <div class="t-time" id="tWindow">11:15 – 11:30 AM</div>
-            </div>
-            <div class="t-progress">
-              <div class="bar"><span id="tBar" style="width:28%"></span></div>
-              <div class="t-ahead"><b id="tAhead">12</b> <span data-en="patients ahead of you" data-bn="জন আপনার আগে">patients ahead of you</span></div>
-            </div>
-          </div>
-          <div class="sms" id="smsBox">
-            <div class="sms-from">QueueLess</div>
-            <div id="smsText">টোকেন M-047, মেডিসিন রুম ১০৪। আনুমানিক সময় ১১:১৫–১১:৩০। আপনার আগে ৫ জন থাকলে আবার SMS পাবেন।</div>
-          </div>
+          <div id="tokenArea"></div>
           <div class="row2">
-            <button class="btn ghost" id="simAdvance" data-en="▶ Simulate queue moving" data-bn="▶ লাইন এগোনো দেখুন">▶ Simulate queue moving</button>
-            <button class="btn ghost warn" id="simDelay" data-en="⏱ Simulate doctor delay" data-bn="⏱ ডাক্তারের দেরি দেখুন">⏱ Simulate doctor delay</button>
+            <button class="btn ghost" id="simAdvance" data-en="▶ +10 min" data-bn="▶ +১০ মিনিট">▶ +10 min</button>
+            <button class="btn ghost warn" id="simDelay" data-en="⏱ Doctor delayed" data-bn="⏱ ডাক্তারের দেরি">⏱ Doctor delayed</button>
+            <button class="btn ghost" id="checkIn" data-en="📍 Check in at gate" data-bn="📍 গেটে চেক-ইন">📍 Check in at gate</button>
+            <button class="btn ghost" id="findRoom" data-en="🗺 Find my room" data-bn="🗺 আমার রুম খুঁজুন">🗺 Find my room</button>
           </div>
-          <button class="btn link" data-next="1" data-en="Start over" data-bn="আবার শুরু করুন">Start over</button>
+          <div class="sms" id="smsBox"><div class="sms-from">SMS · QueueLess</div><div id="smsText"></div></div>
+          <div class="journey" id="journey"></div>
+          <button class="btn link" data-next="1" data-en="+ Book for another family member" data-bn="+ পরিবারের আরেকজনের জন্য বুক করুন">+ Book for another family member</button>
         </div>
 
       </div>
@@ -179,17 +170,18 @@
 
     <aside class="explain">
       <h1 data-en="Book from anywhere. Arrive when it's your turn." data-bn="যেকোনো জায়গা থেকে বুক করুন। নিজের পালা এলে আসুন।">Book from anywhere. Arrive when it's your turn.</h1>
-      <p class="lead" data-en="Online ticketing already exists at some hospitals, but patients still wait for hours because nobody knows when their turn is, urgent cases stand in the same line, and feature-phone users are left out. QueueLess BD adds the missing layer." data-bn="কিছু হাসপাতালে অনলাইন টিকিট আছে, তবু রোগীরা ঘণ্টার পর ঘণ্টা অপেক্ষা করেন — কারণ কেউ জানে না কখন পালা আসবে, জরুরি রোগী একই লাইনে দাঁড়ান, আর ফিচার ফোন ব্যবহারকারীরা বাদ পড়ে যান। QueueLess BD সেই ঘাটতি পূরণ করে।">Online ticketing already exists at some hospitals, but patients still wait for hours because nobody knows when their turn is, urgent cases stand in the same line, and feature-phone users are left out. QueueLess BD adds the missing layer.</p>
+      <p class="lead" data-en="Online ticketing already exists at some hospitals, but patients still wait for hours because nobody knows when their turn is, urgent cases stand in the same line, and feature-phone users are left out. QueueLess BD adds the missing layer, from the village to the pharmacy counter." data-bn="কিছু হাসপাতালে অনলাইন টিকিট আছে, তবু রোগীরা ঘণ্টার পর ঘণ্টা অপেক্ষা করেন — কারণ কেউ জানে না কখন পালা আসবে, জরুরি রোগী একই লাইনে দাঁড়ান, আর ফিচার ফোন ব্যবহারকারীরা বাদ পড়ে যান। QueueLess BD গ্রাম থেকে ফার্মেসি কাউন্টার পর্যন্ত সেই ঘাটতি পূরণ করে।">Online ticketing already exists at some hospitals, but patients still wait for hours because nobody knows when their turn is, urgent cases stand in the same line, and feature-phone users are left out. QueueLess BD adds the missing layer, from the village to the pharmacy counter.</p>
       <ol class="flow">
-        <li><b data-en="Book" data-bn="বুক করুন">Book</b><span data-en="App, USSD *123#, or the gate kiosk, using a mobile number or Health ID." data-bn="অ্যাপ, USSD *১২৩#, বা গেটের কিয়স্ক — মোবাইল নম্বর বা হেলথ আইডি দিয়ে।">App, USSD *123#, or the gate kiosk, using a mobile number or Health ID.</span></li>
-        <li><b data-en="Bangla triage" data-bn="বাংলা ট্রায়াজ">Bangla triage</b><span data-en="3–4 questions route you to the right department and pull danger signs straight to Emergency." data-bn="৩–৪টি প্রশ্নে সঠিক বিভাগ ঠিক হয়, বিপদ-সংকেত থাকলে সরাসরি জরুরি বিভাগে।">3–4 questions route you to the right department and pull danger signs straight to Emergency.</span></li>
-        <li><b data-en="Live ETA" data-bn="লাইভ সময়">Live ETA</b><span data-en="A 15-minute arrival window that updates itself, with an SMS when 5 patients are ahead." data-bn="১৫ মিনিটের আসার সময়, নিজে থেকেই আপডেট হয়; আগে ৫ জন থাকলে SMS।">A 15-minute arrival window that updates itself, with an SMS when 5 patients are ahead.</span></li>
-        <li><b data-en="Smarter OPD" data-bn="স্মার্ট বহির্বিভাগ">Smarter OPD</b><span data-en="Doctors see pre-screened complaints; admins see crowding before it happens." data-bn="ডাক্তার আগেই অভিযোগ দেখেন; প্রশাসন ভিড় হওয়ার আগেই দেখতে পায়।">Doctors see pre-screened complaints; admins see crowding before it happens.</span></li>
+        <li><b data-en="Pre-register before travelling" data-bn="রওনা দেওয়ার আগেই নিবন্ধন">Pre-register before travelling</b><span data-en="App, USSD *123#, or the gate kiosk, using a mobile number or Health ID." data-bn="অ্যাপ, USSD *১২৩#, বা গেটের কিয়স্ক — মোবাইল নম্বর বা হেলথ আইডি দিয়ে।">App, USSD *123#, or the gate kiosk, using a mobile number or Health ID.</span></li>
+        <li><b data-en="Explained Bangla triage" data-bn="ব্যাখ্যাসহ বাংলা ট্রায়াজ">Explained Bangla triage</b><span data-en="Shows what it detected and why. Warning signs go straight to Emergency staff; the system never decides a patient is safe to wait." data-bn="কী শনাক্ত করেছে আর কেন — দেখায়। বিপদ-সংকেত সরাসরি জরুরি বিভাগের কর্মীদের কাছে যায়; সিস্টেম কখনো নিজে ঠিক করে না যে রোগী অপেক্ষা করতে পারবেন।">Shows what it detected and why. Warning signs go straight to Emergency staff; the system never decides a patient is safe to wait.</span></li>
+        <li><b data-en="Travel-aware live token" data-bn="যাত্রা-সচেতন লাইভ টোকেন">Travel-aware live token</b><span data-en="When to leave home, when to check in, and an arrival window that moves with real doctor delays." data-bn="কখন বাড়ি থেকে বের হবেন, কখন চেক-ইন করবেন, আর ডাক্তারের দেরির সাথে বদলানো আসার সময়।">When to leave home, when to check in, and an arrival window that moves with real doctor delays.</span></li>
+        <li><b data-en="The whole visit" data-bn="পুরো চিকিৎসা-যাত্রা">The whole visit</b><span data-en="Hospital map, then lab, report and pharmacy queues on the same token." data-bn="হাসপাতালের মানচিত্র, তারপর একই টোকেনে ল্যাব, রিপোর্ট ও ফার্মেসির লাইন।">Hospital map, then lab, report and pharmacy queues on the same token.</span></li>
       </ol>
       <div class="sdg">
         <div class="sdg-badge">3.8</div>
         <div><b>UN SDG Target 3.8</b> · <span data-en="Universal health coverage: access to quality essential health-care services" data-bn="সর্বজনীন স্বাস্থ্যসেবা: মানসম্মত প্রয়োজনীয় স্বাস্থ্যসেবায় প্রবেশাধিকার">Universal health coverage: access to quality essential health-care services</span></div>
       </div>
+      <p class="fine" data-en="Tip: everything is connected. Book here, then open the Doctor and Hospital admin tabs and you'll find yourself in the same queue." data-bn="টিপস: সব কিছু যুক্ত। এখানে বুক করে ডাক্তার ও প্রশাসন ট্যাবে গেলে একই লাইনে নিজেকে দেখবেন।">Tip: everything is connected. Book here, then open the Doctor and Hospital admin tabs and you'll find yourself in the same queue.</p>
     </aside>
   </div>
 </section>
@@ -211,13 +203,13 @@
     </div>
     <aside class="explain">
       <h1 data-en="Works on a 1,000-taka phone. No internet needed." data-bn="১,০০০ টাকার ফোনেও চলে। ইন্টারনেট লাগে না।">Works on a 1,000-taka phone. No internet needed.</h1>
-      <p class="lead" data-en="Nearly half of Bangladeshis still use feature phones, and they are the people most likely to travel from a village at dawn to stand in an OPD line. The same booking and triage runs over USSD, with tokens and reminders sent by SMS." data-bn="প্রায় অর্ধেক বাংলাদেশি এখনো ফিচার ফোন ব্যবহার করেন — আর তাঁরাই সবচেয়ে বেশি ভোরে গ্রাম থেকে এসে বহির্বিভাগের লাইনে দাঁড়ান। একই বুকিং ও ট্রায়াজ USSD-তে চলে, টোকেন আর রিমাইন্ডার আসে SMS-এ।">Nearly half of Bangladeshis still use feature phones, and they are the people most likely to travel from a village at dawn to stand in an OPD line. The same booking and triage runs over USSD, with tokens and reminders sent by SMS.</p>
+      <p class="lead" data-en="Nearly half of Bangladeshis still use feature phones, and they are the people most likely to travel from a village at dawn to stand in an OPD line. The same booking and safety check runs over USSD, with tokens and reminders sent by SMS." data-bn="প্রায় অর্ধেক বাংলাদেশি এখনো ফিচার ফোন ব্যবহার করেন — আর তাঁরাই সবচেয়ে বেশি ভোরে গ্রাম থেকে এসে বহির্বিভাগের লাইনে দাঁড়ান। একই বুকিং ও নিরাপত্তা যাচাই USSD-তে চলে, টোকেন আর রিমাইন্ডার আসে SMS-এ।">Nearly half of Bangladeshis still use feature phones, and they are the people most likely to travel from a village at dawn to stand in an OPD line. The same booking and safety check runs over USSD, with tokens and reminders sent by SMS.</p>
       <div class="howto">
         <b data-en="Try it:" data-bn="চেষ্টা করুন:">Try it:</b>
         <span data-en="type *123# and press 📞, then answer with the number keys." data-bn="*১২৩# লিখে 📞 চাপুন, তারপর নম্বর বোতাম দিয়ে উত্তর দিন।">type *123# and press 📞, then answer with the number keys.</span>
         <button class="btn ghost small" id="ussdAuto" data-en="Or dial it for me" data-bn="অথবা আমার হয়ে ডায়াল করুন">Or dial it for me</button>
       </div>
-      <p class="fine" data-en="Prototype simulator. In the build phase this menu connects to a Bangladeshi USSD/SMS gateway; the live short code will be assigned by the operator." data-bn="প্রোটোটাইপ সিমুলেটর। বিল্ড পর্বে এই মেনু একটি বাংলাদেশি USSD/SMS গেটওয়েতে যুক্ত হবে; আসল শর্ট কোড অপারেটর দেবে।">Prototype simulator. In the build phase this menu connects to a Bangladeshi USSD/SMS gateway; the live short code will be assigned by the operator.</p>
+      <p class="fine" data-en="Bookings made here join the same live queue: check the Hospital admin tab. In the build phase this menu connects to a Bangladeshi USSD/SMS gateway." data-bn="এখানে বুক করলে একই লাইভ লাইনে যুক্ত হয় — প্রশাসন ট্যাবে দেখুন। বিল্ড পর্বে এই মেনু একটি বাংলাদেশি USSD/SMS গেটওয়েতে যুক্ত হবে।">Bookings made here join the same live queue: check the Hospital admin tab. In the build phase this menu connects to a Bangladeshi USSD/SMS gateway.</p>
     </aside>
   </div>
 </section>
@@ -226,23 +218,36 @@
 <section class="view" id="view-doctor">
   <div class="dash-head">
     <div>
-      <div class="eyebrow">Medicine OPD · Room 104 · Dr. Farhana Akter (sample)</div>
-      <h2 data-en="Today's queue" data-bn="আজকের লাইন">Today's queue</h2>
+      <div class="eyebrow" id="docEyebrow">Medicine OPD · Room 104</div>
+      <h2 id="docTitle">Dr. Farhana Akter</h2>
     </div>
     <div class="kpis small">
-      <div class="kpi"><b id="dSeen">34</b><span data-en="seen" data-bn="দেখা হয়েছে">seen</span></div>
-      <div class="kpi"><b id="dWait">41</b><span data-en="waiting" data-bn="অপেক্ষায়">waiting</span></div>
-      <div class="kpi"><b>4.2<small>min</small></b><span data-en="avg consult" data-bn="গড় পরামর্শ">avg consult</span></div>
+      <div class="kpi"><b id="dSeen">0</b><span data-en="seen today" data-bn="আজ দেখা">seen today</span></div>
+      <div class="kpi"><b id="dWait">0</b><span data-en="waiting" data-bn="অপেক্ষায়">waiting</span></div>
+      <div class="kpi"><b id="dAvail">✓</b><span id="dAvailL">available</span></div>
     </div>
   </div>
   <div class="doc-grid">
-    <div class="card now" id="nowCard"></div>
-    <div class="card">
-      <div class="card-h" data-en="Up next" data-bn="পরবর্তী রোগী">Up next</div>
-      <table class="qtable">
-        <thead><tr><th data-en="Token" data-bn="টোকেন">Token</th><th data-en="Patient" data-bn="রোগী">Patient</th><th data-en="Pre-screened complaint" data-bn="প্রাক-যাচাইকৃত সমস্যা">Pre-screened complaint</th><th data-en="Priority" data-bn="অগ্রাধিকার">Priority</th><th data-en="Status" data-bn="অবস্থা">Status</th></tr></thead>
-        <tbody id="qBody"></tbody>
-      </table>
+    <div>
+      <div class="card now" id="nowCard"></div>
+      <div class="card">
+        <div class="card-h" data-en="My availability" data-bn="আমার উপস্থিতি">My availability</div>
+        <button class="btn ghost warn block" id="toggleAvail"></button>
+        <p class="fine" data-en="Going unavailable recalculates every waiting patient's window and texts them." data-bn="অনুপস্থিত হলে প্রত্যেক অপেক্ষমাণ রোগীর সময় নতুন করে হিসাব হয় এবং SMS যায়।">Going unavailable recalculates every waiting patient's window and texts them.</p>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="card-h" data-en="Medicine OPD queue (shared by both doctors)" data-bn="মেডিসিন বহির্বিভাগের লাইন (দুই ডাক্তারের)">Medicine OPD queue (shared by both doctors)</div>
+        <table class="qtable">
+          <thead><tr><th data-en="Token" data-bn="টোকেন">Token</th><th data-en="Patient" data-bn="রোগী">Patient</th><th data-en="Pre-screened complaint" data-bn="প্রাক-যাচাইকৃত সমস্যা">Pre-screened complaint</th><th data-en="Priority" data-bn="অগ্রাধিকার">Priority</th><th data-en="Status" data-bn="অবস্থা">Status</th><th></th></tr></thead>
+          <tbody id="qBody"></tbody>
+        </table>
+      </div>
+      <div class="two">
+        <div class="card"><div class="card-h" data-en="Emergency alerts" data-bn="জরুরি সতর্কতা">Emergency alerts</div><div class="alert-list" id="docEmerg"></div></div>
+        <div class="card"><div class="card-h" data-en="Audit trail" data-bn="অডিট ট্রেইল">Audit trail</div><div class="audit" id="audit"></div></div>
+      </div>
     </div>
   </div>
 </section>
@@ -251,41 +256,79 @@
 <section class="view" id="view-admin">
   <div class="dash-head">
     <div>
-      <div class="eyebrow">Dhaka Medical College Hospital · Outpatient Department (sample)</div>
+      <div class="eyebrow">Chittagong Medical College Hospital · Outpatient Department (sample)</div>
       <h2 data-en="OPD control room" data-bn="বহির্বিভাগ নিয়ন্ত্রণ কক্ষ">OPD control room</h2>
     </div>
-    <button class="btn ghost warn" id="adminDelay" data-en="⏱ Mark Dr. Rahman 30 min late" data-bn="⏱ ডা. রহমান ৩০ মিনিট দেরি">⏱ Mark Dr. Rahman 30 min late</button>
   </div>
-  <div class="kpis">
-    <div class="kpi big"><b>1,284</b><span data-en="patients booked today" data-bn="আজ বুক করা রোগী">patients booked today</span></div>
-    <div class="kpi big"><b>31%</b><span data-en="booked by USSD / feature phone" data-bn="USSD / ফিচার ফোনে বুক">booked by USSD / feature phone</span></div>
-    <div class="kpi big"><b>23</b><span data-en="danger signs sent to Emergency" data-bn="জরুরি বিভাগে পাঠানো">danger signs sent to Emergency</span></div>
-    <div class="kpi big"><b>8%</b><span data-en="no-shows, slots re-filled" data-bn="অনুপস্থিত, স্লট পূরণ হয়েছে">no-shows, slots re-filled</span></div>
-  </div>
+  <div class="kpis" id="adminKpis"></div>
   <div class="admin-grid">
     <div class="card">
-      <div class="card-h" data-en="Waiting patients by department and hour" data-bn="বিভাগ ও সময় অনুযায়ী অপেক্ষমাণ রোগী">Waiting patients by department and hour</div>
+      <div class="card-h" data-en="Departments right now · click one" data-bn="বিভাগগুলো এখন · একটিতে ক্লিক করুন">Departments right now · click one</div>
+      <table class="dtable"><thead><tr><th data-en="Department" data-bn="বিভাগ">Department</th><th data-en="Waiting" data-bn="অপেক্ষায়">Waiting</th><th data-en="Avg wait" data-bn="গড় অপেক্ষা">Avg wait</th><th data-en="Doctors / counters" data-bn="ডাক্তার / কাউন্টার">Doctors / counters</th><th data-en="Load" data-bn="চাপ">Load</th></tr></thead><tbody id="deptBody"></tbody></table>
+    </div>
+    <div class="card" id="deptDetail"></div>
+  </div>
+  <div class="admin-grid">
+    <div class="card"><div class="card-h" data-en="Emergency alerts" data-bn="জরুরি সতর্কতা">Emergency alerts</div><div class="alert-list" id="adminEmerg"></div></div>
+    <div class="card">
+      <div class="card-h" data-en="SMS outbox (simulated)" data-bn="SMS আউটবক্স (সিমুলেটেড)">SMS outbox (simulated)</div>
+      <div class="outbox" id="outbox"></div>
+      <p class="fine" data-en="Every message the system would send. The real Bangladeshi SMS gateway is connected in the build phase (from 11 Dec)." data-bn="সিস্টেম যত SMS পাঠাত, সব। আসল বাংলাদেশি SMS গেটওয়ে বিল্ড পর্বে (১১ ডিসেম্বর থেকে) যুক্ত হবে।">Every message the system would send. The real Bangladeshi SMS gateway is connected in the build phase (from 11 Dec).</p>
+    </div>
+  </div>
+  <div class="card" id="refInbox"></div>
+  <div class="admin-grid">
+    <div class="card">
+      <div class="card-h" data-en="Earlier today: waiting patients by department and hour" data-bn="আজ সকালে: বিভাগ ও সময় অনুযায়ী অপেক্ষমাণ রোগী">Earlier today: waiting patients by department and hour</div>
       <div class="heat" id="heat"></div>
       <div class="legend"><span data-en="fewer" data-bn="কম">fewer</span><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><i class="l5"></i><span data-en="more" data-bn="বেশি">more</span></div>
     </div>
     <div class="card">
-      <div class="card-h" data-en="Suggested actions" data-bn="প্রস্তাবিত পদক্ষেপ">Suggested actions</div>
-      <div class="alert-list" id="alerts"></div>
+      <div class="card-h" data-en="Tomorrow's expected arrivals (forecast, sample)" data-bn="আগামীকালের সম্ভাব্য রোগী (পূর্বাভাস, নমুনা)">Tomorrow's expected arrivals (forecast, sample)</div>
+      <div class="bars" id="bars"></div>
     </div>
   </div>
-  <div class="card">
-    <div class="card-h" data-en="Tomorrow's expected arrivals (forecast, sample)" data-bn="আগামীকালের সম্ভাব্য রোগী (পূর্বাভাস, নমুনা)">Tomorrow's expected arrivals (forecast, sample)</div>
-    <div class="bars" id="bars"></div>
+</section>
+
+<!-- ================= MAP ================= -->
+<section class="view" id="view-map">
+  <div class="dash-head">
+    <div>
+      <div class="eyebrow" data-en="Simulated layout of a large government hospital" data-bn="একটি বড় সরকারি হাসপাতালের সিমুলেটেড নকশা">Simulated layout of a large government hospital</div>
+      <h2 data-en="Find your department" data-bn="আপনার বিভাগ খুঁজুন">Find your department</h2>
+    </div>
+  </div>
+  <div class="chips mapchips" id="destChips"></div>
+  <div class="map-grid">
+    <div class="card mapcard"><svg id="siteMap" viewBox="0 0 900 580" aria-label="Hospital site map"></svg></div>
+    <div class="card" id="mapInfo"></div>
+  </div>
+</section>
+
+<!-- ================= REFERRAL ================= -->
+<section class="view" id="view-referral">
+  <div class="dash-head">
+    <div>
+      <div class="eyebrow" data-en="Hospital-to-hospital referral · sample facilities and services" data-bn="হাসপাতাল থেকে হাসপাতালে রেফারেল · নমুনা প্রতিষ্ঠান ও সেবা">Hospital-to-hospital referral · sample facilities and services</div>
+      <h2 data-en="Send the patient with their details, not just a slip of paper" data-bn="শুধু কাগজের স্লিপ নয়, রোগীর তথ্যসহ পাঠান">Send the patient with their details, not just a slip of paper</h2>
+    </div>
+  </div>
+  <div class="pathway" id="pathway"></div>
+  <p class="fine pw-note" data-en="Illustrative referral pathway, not an automatic official referral arrangement. The receiving hospital always decides whether to accept." data-bn="উদাহরণমূলক রেফারেল পথ, কোনো স্বয়ংক্রিয় সরকারি রেফারেল ব্যবস্থা নয়। গ্রহণকারী হাসপাতাল সবসময় সিদ্ধান্ত নেয়।">Illustrative referral pathway, not an automatic official referral arrangement. The receiving hospital always decides whether to accept.</p>
+  <div class="ref-grid">
+    <div class="card" id="refForm"></div>
+    <div class="card" id="refResult"></div>
   </div>
 </section>
 
 </main>
 
 <footer class="foot">
-  <span>QueueLess BD · Aethermind 2026 · Medical &amp; Healthcare</span>
-  <span data-en="Static prototype for Round 1. Names, numbers and hospitals shown are illustrative." data-bn="রাউন্ড ১-এর স্ট্যাটিক প্রোটোটাইপ। দেখানো নাম, সংখ্যা ও তথ্য উদাহরণ মাত্র।">Static prototype for Round 1. Names, numbers and hospitals shown are illustrative.</span>
+  <span>QueueLess BD · Team Alu_Vorta, University of Chittagong · Aethermind 2026 · Medical &amp; Healthcare</span>
+  <span data-en="Static prototype for Round 1. Names, numbers, rooms and hospitals shown are illustrative." data-bn="রাউন্ড ১-এর স্ট্যাটিক প্রোটোটাইপ। দেখানো নাম, সংখ্যা, রুম ও তথ্য উদাহরণ মাত্র।">Static prototype for Round 1. Names, numbers, rooms and hospitals shown are illustrative.</span>
 </footer>
 
+<div class="modal hidden" id="modal"><div class="modal-box" id="modalBox"></div></div>
 <div class="toast" id="toast"></div>
 <script src="app.js"></script>
 </body>

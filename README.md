@@ -4,6 +4,8 @@
 
 Aethermind 2026 National Innovation Challenge · Category 2.2 Medical & Healthcare · UN SDG Target 3.8
 
+**Live prototype:** https://queueless-bd-eta.vercel.app/
+
 > **Round 1 status:** This repository contains only the **static frontend mockup** and documentation, as required by the Aethermind 2026 rulebook (§3.2, §5.3). There is no backend, database, API integration or AI/ML code here. All triage results, queues and dashboard numbers in the mockup are scripted sample data. Backend, database and AI work starts on **11 December 2026, 12:00 PM**, during the official build window.
 
 ## The problem
@@ -14,20 +16,29 @@ Patients at public hospitals such as Dhaka Medical College Hospital and Chittago
 
 | | |
 |---|---|
-| **Multi-channel booking** | Smartphone web app, USSD menu for feature phones, or a QR kiosk at the hospital gate, using a mobile number or DGHS Health ID |
-| **Bangla triage and routing** | 3–4 questions in Bangla route the patient to the right department and send danger signs straight to Emergency. Routing help, not diagnosis |
-| **Live ETA tokens** | A 15-minute arrival window that recalculates when doctors run late, with an SMS when 5 patients are ahead |
-| **Doctor view** | Pre-screened chief complaint and triage notes for each patient, plus arrival status |
-| **Admin control room** | Department-by-hour crowding, no-show recovery and doctor reallocation suggestions |
+| **Pre-registration before travelling** | Book by smartphone web app, USSD (feature phones) or a QR kiosk at the gate, using a mobile number or DGHS Health ID |
+| **Explained Bangla triage** | The patient describes the problem in their own words. The app shows the detected symptoms, any warning signs, the suggested department, the reason and how certain the routing is. Certainty describes the routing, never whether it is safe to wait |
+| **Emergency priority** | Warning signs (e.g. chest pain with breathlessness, fainting, heavy bleeding) show an emergency instruction, alert triage staff and keep the patient out of the routine queue. Doctors and nurses can override any priority; every override needs a reason and is logged |
+| **Travel-aware live token** | When to leave home, when to check in, and an arrival window that moves with real doctor delays. Clear check-in and token-expiry rules |
+| **Whole-visit journey** | After the consultation, the same token continues to laboratory, report collection, pharmacy and follow-up queues |
+| **Family & caregiver profiles** | One account books for parents, children and grandparents; each gets their own token. Caregiver consent is recorded, and people without NID can use a birth registration or a temporary patient ID |
+| **Crowd forecast** | For each department, today or tomorrow: expected crowd, ticket-counter wait and a recommended arrival time, from past queue data. Forecasts never delay urgent care |
+| **Hospital-to-hospital referral** | An Upazila Health Complex doctor sends a referral with the clinical summary, sees which higher-level facilities offer the service, and the receiving hospital accepts and books a token. Illustrative pathway, not an automatic official referral arrangement |
+| **Hospital map** | Bangla/English directions from the main gate to every department, lab, pharmacy and Emergency, with floor and room |
+| **Doctor & admin tools** | Start/complete consultation, mark absent, mark doctor unavailable, priority override with audit trail; live department comparison (waiting, average wait, doctors available), doctor reallocation and an SMS outbox |
 
 ## Mockup (Round 1)
 
-Open `index.html` in a browser, or see the deployed link in the submission. It has four views:
+Live at **https://queueless-bd-eta.vercel.app/**, or open `index.html` locally. Every screen shares one queue that runs in the browser, so a booking made in the patient app or on the feature phone appears in the doctor and admin views, and every delay or absence recalculates the windows behind it.
 
-1. **Patient app:** booking → Bangla symptom check → department routing → live token (try *Simulate doctor delay*)
+1. **Patient app:** family profiles → Bangla symptom check → routing explanation → travel-aware token → lab and pharmacy journey (use *+10 min* to move the hospital clock)
 2. **Feature phone:** a USSD simulator (dial `*123#`)
-3. **Doctor:** today's queue with pre-screened complaints
-4. **Hospital admin:** heatmap, suggested actions, tomorrow's forecast
+3. **Doctor:** consultation controls, absent, availability, priority override, emergency alerts, audit trail
+4. **Hospital admin:** interactive department comparison, doctor reallocation, emergency alerts, SMS outbox, heatmap, forecast
+5. **Hospital map:** a simulated government-hospital layout with directions, registration counters and nearby facilities
+6. **Referral:** Community Clinic → Upazila → District → Medical College referral, with the receiving hospital's inbox in the admin view
+
+The symptom check in this prototype is plain keyword highlighting on sample data, and SMS messages go to a simulated outbox. The trained Bangla triage model and the real SMS/USSD gateway are built during the official build window, from 11 Dec.
 
 Use the **বাংলা / English** button to switch languages.
 
